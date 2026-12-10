@@ -5,10 +5,18 @@ const ACCESSORY_NAME = 'Air2';
 const API_REQUESTS_PER_DAY = 100;
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const MIN_REFRESH_INTERVAL_SECONDS = Math.ceil(SECONDS_PER_DAY / API_REQUESTS_PER_DAY);
-const VALID_INDEX_TYPES = [
-    'AIRLY_CAQI', 'AIRLY_AQI', 'CAQI', 'DAQI', 'PIJP',
-    'US_AQI', 'AIRLY_DAQI', 'AIRLY_PIJP', 'AIRLY_US_AQI', 'MONGOLIAN_AQI',
-];
+// Lower bounds of HomeKit GOOD, FAIR, INFERIOR, POOR per index scale, from Airly /v2/meta/indexes.
+// Airly ranges include their lower bound (DAQI "10+" is VERY_HIGH), hence `aqi < bound` below.
+const AQI_THRESHOLDS = {
+    AIRLY_CAQI: [25, 50, 75, 100], // EXTREME, AIRMAGEDDON -> POOR
+    CAQI: [25, 50, 75, 100],
+    AIRLY_AQI: [50, 100, 200, 400],
+    PIJP: [1, 3, 5, 7], // BAD, VERY_BAD -> POOR
+    DAQI: [3, 4, 7, 10], // LOW 1-2, LOW 3, MODERATE, HIGH, VERY_HIGH
+    US_AQI: [50, 100, 150, 200],
+    MONGOLIAN_AQI: [50, 100, 200, 300],
+};
+const VALID_INDEX_TYPES = Object.keys(AQI_THRESHOLDS);
 
 let Service;
 let Characteristic;
@@ -195,18 +203,10 @@ AirAccessory.prototype = {
     transformAQI: function (aqi) {
         if (!aqi) {
             return 0; // Error or unknown response
-        } else if (aqi <= 25) {
-            return 1; // Return EXCELLENT
-        } else if (aqi <= 50) {
-            return 2; // Return GOOD
-        } else if (aqi <= 75) {
-            return 3; // Return FAIR
-        } else if (aqi <= 100) {
-            return 4;// Return INFERIOR
-        } else if (aqi > 100) {
-            return 5; // Return POOR (Homekit only goes to cat 5, so combined the last two AQI cats of Very Unhealty and Hazardous.
         }
-        return 0;
+        const bounds = AQI_THRESHOLDS[this?.indexType] || AQI_THRESHOLDS.AIRLY_CAQI;
+        const category = bounds.findIndex((bound) => aqi < bound);
+        return category === -1 ? 5 : category + 1; // 1 EXCELLENT ... 5 POOR
     },
 
     getServices: function () {

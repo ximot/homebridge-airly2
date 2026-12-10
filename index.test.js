@@ -110,29 +110,54 @@ describe("homebridge-airly2", () => {
 			expect(transform(undefined)).toBe(0);
 		});
 
-		it("should return 1 (Excellent) for AQI 1-25", () => {
+		it("should return 1 (Excellent) for CAQI below 25", () => {
 			expect(transform(1)).toBe(1);
-			expect(transform(25)).toBe(1);
+			expect(transform(24.9)).toBe(1);
 		});
 
-		it("should return 2 (Good) for AQI 26-50", () => {
-			expect(transform(26)).toBe(2);
-			expect(transform(50)).toBe(2);
+		it("should return 2 (Good) for CAQI 25-50", () => {
+			expect(transform(25)).toBe(2);
+			expect(transform(49.9)).toBe(2);
 		});
 
-		it("should return 3 (Fair) for AQI 51-75", () => {
-			expect(transform(51)).toBe(3);
-			expect(transform(75)).toBe(3);
+		it("should return 3 (Fair) for CAQI 50-75", () => {
+			expect(transform(50)).toBe(3);
+			expect(transform(74.9)).toBe(3);
 		});
 
-		it("should return 4 (Inferior) for AQI 76-100", () => {
-			expect(transform(76)).toBe(4);
-			expect(transform(100)).toBe(4);
+		it("should return 4 (Inferior) for CAQI 75-100", () => {
+			expect(transform(75)).toBe(4);
+			expect(transform(99.9)).toBe(4);
 		});
 
-		it("should return 5 (Poor) for AQI > 100", () => {
-			expect(transform(101)).toBe(5);
+		it("should return 5 (Poor) for CAQI 100+", () => {
+			expect(transform(100)).toBe(5);
 			expect(transform(200)).toBe(5);
+		});
+
+		it.each([
+			// [indexType, value, expected HomeKit category]
+			["DAQI", 1, 1],
+			["DAQI", 3, 2],
+			["DAQI", 5, 3],
+			["DAQI", 8, 4],
+			["DAQI", 10, 5],
+			["US_AQI", 45, 1],
+			["US_AQI", 100, 3],
+			["US_AQI", 160, 4],
+			["US_AQI", 250, 5],
+			["PIJP", 0.5, 1],
+			["PIJP", 4, 3],
+			["PIJP", 8, 5],
+			["AIRLY_AQI", 150, 3],
+			["AIRLY_AQI", 500, 5],
+			["MONGOLIAN_AQI", 250, 4],
+		])("should map %s %p to %p using its own scale", (indexType, value, expected) => {
+			expect(transform.call({ indexType }, value)).toBe(expected);
+		});
+
+		it("should fall back to CAQI scale for unknown indexType", () => {
+			expect(transform.call({ indexType: "UNKNOWN" }, 30)).toBe(2);
 		});
 	});
 
@@ -551,14 +576,14 @@ describe("homebridge-airly2", () => {
 
 		it("should return transformed AQI when cache exists", async () => {
 			const mockThis = createMockThis({
-				cache: { current: { indexes: [{ value: 50 }] } },
+				cache: { current: { indexes: [{ value: 40 }] } },
 			});
 			mockThis.getIndexValue = AirAccessory.prototype.getIndexValue;
 			mockThis.transformAQI = AirAccessory.prototype.transformAQI;
 
 			const result = await AirAccessory.prototype.getAirData.call(mockThis);
 
-			expect(result).toBe(2); // 50 AQI = Good
+			expect(result).toBe(2); // 40 CAQI = Good
 		});
 	});
 

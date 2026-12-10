@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Fixed
+- HomeKit air quality category now uses the scale of the configured `indextype` (CAQI, AIRLY_AQI, PIJP, DAQI, US_AQI, MONGOLIAN_AQI) instead of CAQI thresholds for every index; range lower bounds now belong to the higher category, as in Airly's `/v2/meta/indexes`
+- Removed `AIRLY_DAQI`, `AIRLY_PIJP` and `AIRLY_US_AQI`, which Airly does not provide; they now fall back to `AIRLY_CAQI` with a warning
+
 ## [0.2.0] - 2025-12-25
 ### Added
 - Configurable refresh interval (defaults to ~15 minutes) respecting Airly's 100 requests/day quota
